@@ -6,18 +6,18 @@ const movement=[
  ['forward','Avançar','KeyW','ArrowUp'],['back','Recuar','KeyS','ArrowDown'],
  ['left','Ir à esquerda','KeyA'],['right','Ir à direita','KeyD'],
  ['jump','Saltar','Space'],['dash','Dash / Correr','Shift'],['slide','Deslizar','KeyC'],
- ['turnLeft','Girar à esquerda','ArrowLeft'],['turnRight','Girar à direita','ArrowRight']
+ ['turnLeft','Girar à esquerda','ArrowLeft'],['turnRight','Girar à direita','ArrowRight'],['alt','Disparo secundário','Mouse2']
 ];
 const actions=[
  ['fire','Atirar','Mouse0','KeyJ','Control'],['execute','Executar','KeyE'],
  ['center','Centralizar mira','KeyR'],['map','Mapa','KeyG'],['arsenal','Arsenal','Tab'],
  ['skip','Pular intervalo','Enter'],['pause','Pausar','KeyP'],['mute','Som','KeyM'],['full','Tela cheia','KeyF']
 ];
-const weapons=guns.map(({name,key},i)=>['gun'+i,name,(/\d/.test(key)?'Digit':'Key')+key]);
+const weapons=guns.map(({name,key},i)=>['gun'+i,name,({';':'Semicolon',',':'Comma','.':'Period'})[key]||(/\d/.test(key)?'Digit':'Key')+key]);
 const groups=[
  [movement,actions],
- [[['next','Próxima arma','KeyQ','WheelDown'],...weapons.slice(0,6)],
-  [['prev','Arma anterior','WheelUp'],...weapons.slice(6)]]
+ [[['next','Próxima arma','KeyQ','WheelDown'],...weapons.slice(0,13)],
+  [['prev','Arma anterior','WheelUp'],...weapons.slice(13)]]
 ];
 const rows=groups.flat(2);
 const names=Object.fromEntries(rows);
@@ -28,7 +28,7 @@ const labels={
  Home:'Home',End:'End',Insert:'Ins',Delete:'Del',Mouse0:'Mouse 1',Mouse1:'Mouse 3',Mouse2:'Mouse 2',
  Mouse3:'Mouse 4',Mouse4:'Mouse 5',WheelUp:'Roda +',WheelDown:'Roda -',Backquote:'Crase',
  Backslash:'Barra inv.',BracketLeft:'[',BracketRight:']',Comma:',',Period:'.',Slash:'/',Quote:"'",
- Semicolon:'Ponto e vírg.',Minus:'-',Equal:'=',IntlBackslash:'Barra',IntlRo:'Inter.',NumpadEnter:'Num Enter',
+ Semicolon:';',Minus:'-',Equal:'=',IntlBackslash:'Barra',IntlRo:'Inter.',NumpadEnter:'Num Enter',
  NumpadAdd:'Num +',NumpadSubtract:'Num -',NumpadMultiply:'Num *',NumpadDivide:'Num /',NumpadDecimal:'Num .'
 };
 function label(code){
@@ -46,7 +46,24 @@ function valid(keys){
 let keys=defaults(),inverse=false,captureMouse=true,sensitivity=1;
 try{
  const data=JSON.parse(localStorage.getItem('abismoControles'));
- if(valid(data?.keys))keys=data.keys;
+ // Mantém os atalhos antigos, inclusive Mouse 2 se já tiver sido atribuído.
+ if(data?.keys){
+   const next=defaults(),used=new Set();
+   for(const [id] of rows){
+     const old=data.keys[id];
+     if(!Array.isArray(old)||old.length!==next[id].length)continue;
+     for(let j=0;j<old.length;j++)if(supported(old[j])&&!used.has(old[j])){
+       next[id][j]=old[j];used.add(old[j])
+     }
+   }
+   const missing=rows.filter(([id])=>!(id in data.keys));
+   const spare=[...Object.values(defaults()).flat(),'Mouse1','Minus','Equal','Backquote','Slash'];
+   for(const [id] of missing)next[id]=next[id].map(key=>{
+     const choice=used.has(key)?spare.find(k=>!used.has(k)):key;
+     used.add(choice);return choice;
+   });
+   if(valid(next))keys=next;
+ }
  inverse=data?.inverse===true;
  captureMouse=data?.captureMouse!==false;
  sensitivity=Art.clamp(Number(localStorage.getItem('abismoMira'))||1,.35,2)

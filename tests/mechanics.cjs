@@ -111,7 +111,7 @@ withGamePage(async(page,origin)=>{
    await page.waitForFunction(()=>fixture.player.treasures===1);
    await page.keyboard.up('KeyW');
    await key('KeyG');
-   await page.getByText(/Relíquias 1 \/ 2/).waitFor();
+   await page.getByText(/Relíquias 1 \/ 4/).waitFor();
    await key('KeyG');
    await page.locator('#hud').waitFor();
    console.log('Atalho, câmara, coleta e contagem de segredos confirmados');

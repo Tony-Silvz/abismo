@@ -6,7 +6,7 @@ const makeDungeon=new Function('window',readFileSync(require.resolve('../src/dun
   '\nreturn window.makeDungeon;')({});
 
 const directions=[[1,0],[0,1],[-1,0],[0,-1]];
-const index=(x,y)=>y*32+x;
+const index=(x,y)=>y*128+x;
 const id=({x,y})=>index(Math.floor(x),Math.floor(y));
 const seeds=256;
 
@@ -16,7 +16,7 @@ function search(map,start,size=1){
   const visited=new Map([[id(start),0]]);
   const queue=[id(start)];
   for(let i=0;i<queue.length;i++){
-    const k=queue[i],x=k%32,y=k>>5;
+    const k=queue[i],x=k%128,y=k>>7;
     for(const [dx,dy] of directions){
       const a=x+dx,b=y+dy,next=index(a,b);
       if(visited.has(next)||map[b][a])continue;
@@ -26,47 +26,33 @@ function search(map,start,size=1){
   }
   return visited;
 }
-function checkPassages(map,rooms){
-  // Encontra os intervalos entre alas pelas caixas das próprias salas.
-  const bands=[...new Set(rooms.map(a=>a.y))].sort((a,b)=>a-b);
-  let corridors=0;
-  for(let i=1;i<bands.length;i++){
-    const above=rooms.filter(a=>a.y===bands[i-1]);
-    const from=Math.max(...above.map(a=>a.y+a.h)),to=bands[i];
-    assert.ok(to-from>=2&&to-from<=3);
-    const row=map[from];
-    for(let x=1;x<row.length-1;){
-      if(row[x]){x++;continue}
-      const start=x;
-      while(!row[x])x++;
-      assert.ok(x-start>=2);
-      for(let j=from;j<to;j++){
-        assert.ok(map[j][start-1]&&map[j][x]);
-        for(let u=start;u<x;u++)assert.equal(map[j][u],0);
-      }
-      for(let u=start;u<x;u++){
-        assert.equal(map[from-1][u],0);
-        assert.equal(map[to][u],0);
-      }
-      corridors++;
-    }
-  }
-  assert.ok(corridors>=6);
-}
 function check(layout){
   const {map,spawn,rooms,items,spaces,gates,secrets,breaches}=layout;
   const w=map[0].length,h=map.length;
-  assert.ok(w<=31&&h<=25);
-  assert.ok(rooms.length>=6);
-  checkPassages(map,rooms);
-  assert.ok(secrets.length>=2);
-  assert.ok(breaches.length>=4);
+  assert.ok(w>=50&&h>=44&&w<128);
+  assert.ok(rooms.length>=16);
+
+  const {zones,terrain,landmarks}=layout;
+  assert.equal(landmarks.length,8);
+  // Mesmo sem quebrar nada, há uma rota segura até cada marco.
+  const safe=search(map.map((row,y)=>row.map((t,x)=>t||['lava','vent'].includes(terrain[y][x]))),spawn);
+  for(const [i,point] of landmarks.entries()){
+    assert.equal(zones[point.y|0][point.x|0],i);
+    assert.ok(safe.has(id(point)),'Marco inacessível '+point.name);
+  }
+  assert.equal(zones[spawn.y|0][spawn.x|0],0);
+  for(const point of [...items,...gates,...spaces])assert.ok(safe.has(id(point)),'Ponto no perigo');
+  assert.ok(terrain.flat().filter(t=>t==='bridge').length>=24);
+  assert.ok(terrain.flat().filter(t=>t==='lava').length>=48);
+  assert.ok(terrain.flat().filter(t=>t==='vent').length>=6);
+  assert.ok(secrets.length>=4);
+  assert.ok(breaches.length>=8);
   assert.equal(spawn.a,0);
   const sx=spawn.x|0,sy=spawn.y|0;
   const closed=search(map,spawn),secretCells=new Set(secrets.flatMap(s=>s.cells.map(id)));
   const clear=new Set();
   for(const k of search(map,spawn,2).keys()){
-    for(const d of [0,1,32,33])clear.add(k+d);
+    for(const d of [0,1,128,129])clear.add(k+d);
   }
   const walls=new Set(),entrances=new Set();
   for(let y=0;y<h;y++){
@@ -77,13 +63,13 @@ function check(layout){
       if(!x||!y||x===w-1||y===h-1)assert.ok(t>0&&t<5);
       if(t===0&&!secretCells.has(k)){
         assert.ok(closed.has(k),'Chão isolado');
-        assert.ok(clear.has(k),'Corredor estreito');
+        assert.ok(clear.has(k),'Corredor estreito '+x+','+y);
       }
       if(t===5)walls.add(k);
       if(t===6)entrances.add(k);
     }
   }
-  assert.ok(closed.size>300);
+  assert.ok(closed.size>1650);
   for(let y=sy-2;y<=sy+2;y++)for(let x=sx;x<=sx+8;x++)assert.equal(map[y][x],0);
   const checkNormal=point=>{
     assert.ok(point.x%1===.5&&point.y%1===.5&&closed.has(id(point)));
@@ -99,16 +85,17 @@ function check(layout){
       assert.equal(item.hp,22);
       assert.ok(Math.hypot(item.x-spawn.x,item.y-spawn.y)>4);
     }
-    assert.ok(item.x>spawn.x+8||Math.abs(item.y-spawn.y)>2);
+    assert.ok(Math.abs(item.x-spawn.x)>8||Math.abs(item.y-spawn.y)>2);
   }
+  for(const prop of layout.props){checkNormal(prop);occupied.add(id(prop))}
   const spots=new Set(spaces.map(id));
   assert.equal(spots.size,spaces.length);
   for(const s of spaces){checkNormal(s);assert.ok(!occupied.has(id(s)))}
-  assert.equal(spots.size+occupied.size,closed.size);
-  assert.ok(gates.length>=12);
+  assert.equal(spots.size+occupied.size,safe.size);
+  assert.ok(gates.length>=26);
   for(const gate of gates){
     checkNormal(gate);assert.ok(spots.has(id(gate)));
-    assert.ok(gate.x>spawn.x+8||Math.abs(gate.y-spawn.y)>2);
+    assert.ok(Math.abs(gate.x-spawn.x)>8||Math.abs(gate.y-spawn.y)>2);
   }
   // Abrir qualquer brecha deve unir dois pisos antes separados por um
   // desvio. Nem todas as brechas em conjunto podem revelar um segredo.

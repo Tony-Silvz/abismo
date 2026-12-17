@@ -90,7 +90,7 @@ test('Os selos bloqueiam visão e passagem. Relíquia única recupera recursos e
       assert.equal(game.player.ammo[1],50);
     }
     const next=game.next();
-    assert.equal(next.player.treasures,2);assert.equal(next.player.score,1500);
+    assert.equal(next.player.treasures,4);assert.equal(next.player.score,3000);
     assert.ok(!next.items.some(o=>o.kind==='relic'));
     for(const secret of next.secrets)assert.equal(next.map[secret.y][secret.x],0)
   }
@@ -107,5 +107,5 @@ test('O gerador só troca de mapa ao mudar de arena. Barris destruídos permanec
   game=game.next();
   assert.notEqual(game.layout,arena);
   assert.equal(game.level,1);
-  assert.equal(game.items.filter(o=>o.kind==='relic').length,2);
+  assert.equal(game.items.filter(o=>o.kind==='relic').length,4);
 });

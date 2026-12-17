@@ -120,6 +120,124 @@
       }
     }
 
+    function relicWeapons(sound) {
+      // Ferrolho da pistola, quatro detonações escalonadas e eco da bala de precisão.
+      const pistol=sound('gun12', .43);
+      pitch(pistol,0,.29,425,58,.94);
+      burst(pistol,0,.12,570,11000,1.58);
+      burst(pistol,.012,.36,87,2450,2.2);
+      clang(pistol,.095,742,.22,.24);
+      clang(pistol,.17,353,.12,.25);
+
+      const shell=sound('gun13',.48);
+      pitch(shell,0,.39,211,49,.91);
+      burst(shell,0,.43,53,1490,2.45);
+      burst(shell,0,.11,340,8700,1.43);
+      clang(shell,.182,571,.26,.24);
+      const quad=sound('quad',1.1);
+      for(let i=0;i<4;i++){
+        const at=i*.021;
+        pitch(quad,at,.39,182+23*i,36+6*i,.65);
+        burst(quad,at,.57,45,1340,1.8);
+        burst(quad,at,.12,350,9700,1.11);
+        clang(quad,.51+i*.091,420+157*i,.26,.19);
+      }
+      burst(quad,.06,.92,31,660,2.3);
+
+      const rifle=sound('gun14',.98);
+      for(const [at,level] of [[0,1],[.18,.37],[.366,.17]]){
+        burst(rifle,at,.085,2500,11500,level*2);
+        burst(rifle,at,.43,107,4260,level*2.13);
+        pitch(rifle,at,.26,606,68,level);
+      }
+      glide(rifle,.02,.47,1650,381,.18,.002);
+      clang(rifle,.57,421,.19,.19);
+      clang(rifle,.69,318,.19,.25);
+
+      const fragments=sound('gun15',.62);
+      pitch(fragments,0,.36,219,83,.91);
+      burst(fragments,0,.31,130,4000,2.32);
+      for(let i=0;i<5;i++)glide(fragments,.04+i*.027,.3,1180+157*i,360+531*(i%2),.097);
+      shards(fragments,.037,14,.37,1030);
+
+      // Garganta, pulso duplo e coro dissonante das armas orgânicas.
+      const maw=sound('gun16',.56);
+      crunch(maw,.16);
+      voice(maw,0,.51,151,43);
+      voice(maw,.054,.38,91,29);
+      burst(maw,.04,.46,158,2290,1.35);
+
+      const blood=sound('gun17',.34);
+      for(const t of [0,.095]){
+        pitch(blood,t,.22,t?182:124,56,.89);
+        burst(blood,t,.19,84,1710,1.38);
+      }
+      glide(blood,0,.22,989,211,.18,.018,.51);
+      burst(blood,0,.21,2400,7700,.63);
+
+      const dead=sound('gun18',1.07);
+      pitch(dead,0,.54,230,43,.73);
+      voice(dead,.014,.91,174,72);
+      for(const f of [225,339,451,659])glide(dead,0,.94,1.6*f,f,.117,.075,.18);
+      burst(dead,.037,.96,530,3500,.91,.1);
+
+      const sin=sound('gun19',.55);
+      burst(sin,0,.35,91,4200,1.53);
+      pitch(sin,0,.31,275,51,.83);
+      for(const f of [99,142,199])layer(sin,0,.48,t=>
+        .21*clip(3*sine(f*t+.34*sine(t*36)))*Math.exp(-5*t));
+      clang(sin,.065,290,.44,.28);
+
+      const parasite=sound('gun20',.36);
+      burst(parasite,0,.17,680,8100,1.37);
+      pitch(parasite,0,.23,325,78,.84);
+      for(let i=0;i<4;i++){
+        const at=.013+i*.053;
+        pitch(parasite,at,.083,267+74*i,1107-63*i,.31);
+        burst(parasite,at,.083,770,5000,.77);
+      }
+
+      const meteors=sound('gun21',1.48);
+      pitch(meteors,0,.87,167,32,.93);
+      for(let i=0;i<3;i++){
+        const at=.23*i;
+        glide(meteors,at,.47,826+112*i,97,.2,.044,.09);
+        burst(meteors,at,.72,370,7400,1.13,.11);
+        burst(meteors,at+.18,.81,31,890,2.39);
+        pitch(meteors,at+.18,.54,142+31*i,42,.61);
+      }
+
+      // A lâmina acelera no trilho e sai girando com um assobio metálico.
+      const disc=sound('gun22',.59);
+      clang(disc,0,512,.44,.41);
+      burst(disc,0,.34,270,5150,1.47);
+      pitch(disc,.007,.27,305,53,.88);
+      layer(disc,0,.54,t=>.35*(1-t/.54)*sine(982*t-704*t*t)*sine(53*t-23*t*t));
+
+      const sphere=sound('gun23',1.14);
+      crunch(sphere,.23);
+      glide(sphere,0,.55,88,430,.43,.32,.7);
+      voice(sphere,.035,.52,52,146);
+      burst(sphere,.02,.52,156,4260,1.25,.36);
+      pitch(sphere,.55,.47,228,32,.93);
+      burst(sphere,.55,.57,35,1880,2.4);
+
+      const judgment=sound('gun24',1.37);
+      pitch(judgment,0,.6,279,45,.87);
+      burst(judgment,0,.36,320,8300,1.6);
+      for(const f of [147,220,294,370])clang(judgment,0,f,1.29,.26);
+      for(let i=0;i<3;i++)glide(judgment,.07*i,.83,1140+130*i,587+147*i,.126,.29,.08);
+
+      const rewind=sound('gun25',.87);
+      for(let i=0;i<6;i++){
+        const at=i*.069+.011*i*i;
+        burst(rewind,at,.13,815,6630,.78,.047);
+        glide(rewind,at,.127,300+226*i,93+96*i,.39,.047);
+        pitch(rewind,at,.14,230,63,.55);
+      }
+      glide(rewind,0,.81,76,625,.25,.29,.72);
+    }
+
     function creatures(sound) {
       const arm = sound('arm', .24);
       for (const at of [0, .113]) glide(arm, at, .088, 1120, 1120, .28);
@@ -293,6 +411,7 @@
       }
 
       arsenal(sound);
+      relicWeapons(sound);
       creatures(sound);
       actions(sound);
       const shotgun = sound('shotgun', .96);
@@ -413,6 +532,8 @@
       const finish = sound('finish', 2.42);
       [38, 45, 50, 53, 57, 62].forEach((n, i) => clang(finish, i * .13, hz(n), 1.75, .30));
       const levels = { machine: .64, hurt: .68, kill: .56, growl: .39, door: .54,
+        gun12:.74, gun13:.71, quad:.76, gun14:.82, gun15:.68, gun16:.61, gun17:.61, gun18:.53,
+        gun19:.65, gun20:.56, gun21:.67, gun22:.61, gun23:.66, gun24:.65, gun25:.55,
         plasma: .81, rocket: .83, flame: .44, blink: .54, charge: .64, acid: .57,
         summon: .47, wave: .57, tesla: .56, cryo: .68, twins: .69, saw: .37,
         crossbow: .68, mine: .78, void: .53, arm: .53, shatter: .52, collapse: .67,
@@ -642,6 +763,7 @@
   }
 
   const varied = new Set(['machine', 'shotgun', 'kill', 'hurt', 'growl', 'explosion',
+    'gun12', 'gun13', 'gun14', 'gun15', 'gun16', 'gun17', 'gun19', 'gun20', 'gun22',
     'plasma', 'rocket', 'flame', 'acid', 'blink', 'tesla', 'twins', 'saw', 'crossbow',
     'shatter', 'stomp', 'venom', 'howl', 'crush', 'scream', 'break',
     'slash', 'fist', 'slide', 'land', 'rubble']);

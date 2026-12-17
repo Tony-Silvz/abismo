@@ -259,11 +259,11 @@ test('Metralhadora esgota 70 balas, troca para a escopeta e aceita recarga', () 
   assert.equal(sons.filter(s => s === 'machine').length, 70);
   assert.ok(sons.includes('shotgun'));
   assert.equal(jogo.player.weapon, 0);
-  assert.deepEqual([...jogo.player.ammo], [Infinity, 0, 12, 5, 55, 18, 9, 60, Infinity, 8, 6, 3]);
+  assert.deepEqual([...jogo.player.ammo].slice(0,12), [Infinity, 0, 12, 5, 55, 18, 9, 60, Infinity, 8, 6, 3]);
   jogo.cycle();
   assert.equal(jogo.player.weapon, 2);
   assert.ok(jogo.pickup({ kind: 'ammo' }));
-  assert.deepEqual([...jogo.player.ammo], [Infinity, 50, 19, 8, 93, 28, 14, 96, Infinity, 13, 10, 5]);
+  assert.deepEqual([...jogo.player.ammo].slice(0,12), [Infinity, 50, 19, 8, 93, 28, 14, 96, Infinity, 13, 10, 5]);
 });
 
 test('Plasma atravessa o escudo do cavaleiro e o inimigo atrás dele', () => {

@@ -103,7 +103,11 @@ function aura(x,y,w,opacity=1,light=glow){
  g.drawImage(light,x-w*.5,y-w*.5,w,w);
  g.globalAlpha=1;g.globalCompositeOperation='source-over';
 }
-function ground(mid,focal,height,angle,ox,oy,menu,flash=0){
+function ground(mid,focal,height,angle,ox,oy,menu,flash=0,game){
+ const zones=game?.layout.zones,terrain=game?.layout.terrain;
+ const lava=game&&Art.crossing.lava[Math.floor(game.time*6)%4];
+ const phase=game?.furnacePhase;
+ const vent=game&&Art.crossing.vent[phase>=2.6?2:phase>=1.8?1:0];
  // A linha do horizonte pode estar acima ou abaixo da imagem. O tampão
  // começa na primeira linha visível, mas a distância usa o horizonte real.
  const first=Math.max(0,mid);
@@ -115,17 +119,53 @@ function ground(mid,focal,height,angle,ox,oy,menu,flash=0){
    let ax=(ox+cos*depth-sin*u)*64,ay=(oy+sin*depth+cos*u)*64;
    const light=clamp(1.23-depth*.092,.16,1.05)+flash;
    const edge=menu?.85:.39;
+   let uCell,vCell,tex=px,scale=1,bright=0;
    for(let x=0,i=(y-first)*W*4;x<W;x++,i+=4){
-     const id=(((ay&127)<<7)+(ax&127))*4;
-     const f=light*(1-edge*((x-C)/W)**2);
-     data[i]=Math.min(255,px[id]*f*1.13+(1-light)*42);
-     data[i+1]=px[id+1]*f*.85+4;
-     data[i+2]=px[id+2]*f*.87+12;
+     if(zones&&(uCell!==(ax>>6)||vCell!==(ay>>6))){
+       uCell=ax>>6;vCell=ay>>6;
+       const row=terrain[vCell],type=row?.[uCell];
+       bright=0;scale=1;
+       if(type==='lava'){tex=lava;bright=.92}
+       else if(type==='bridge'){
+         tex=Art.crossing.bridge[row[uCell-1]!=='bridge'?0:row[uCell+1]!=='bridge'?2:1];scale=2;
+       }else if(type==='vent'){tex=vent;scale=2;bright=phase>=1.8?.94:0}
+       else tex=Art.sectors[zones[vCell]?.[uCell]]?.floor||px;
+     }
+     const id=(((ay*scale&127)<<7)+(ax*scale&127))*4;
+     const f=Math.max(bright,light)*(1-edge*((x-C)/W)**2);
+     data[i]=Math.min(255,tex[id]*f*1.13+(1-light)*42);
+     data[i+1]=tex[id+1]*f*.85+4;
+     data[i+2]=tex[id+2]*f*.87+12;
      data[i+3]=255;
      ax+=sx;ay+=sy;
    }
  }
  g.putImageData(tiles,0,first,0,0,W,H-first);
+}
+// A laje é horizontal. Na entrada ainda se vê o céu do lado de fora.
+function catacombRoof(zones,p,mid,focal,cos,sin,flash){
+ if(!zones||mid<=0||eye>=2.15)return;
+ const cx=p.x|0,cy=p.y|0;
+ let near=false;
+ for(let y=cy-9;y<=cy+9&&!near;y++){
+   const row=zones[y];
+   if(row)for(let x=cx-9;x<=cx+9;x++)if(row[x]===2){near=true;break}
+ }
+ if(!near)return;
+ const rows=Math.min(H,mid),skyline=g.getImageData(0,0,W,rows);
+ const data=skyline.data,tex=Art.sectors[2].floor;
+ for(let y=0;y<rows;y++){
+   const depth=focal*(2.15-eye)/(mid-y-.5);
+   const sx=-sin*depth/focal*64,sy=cos*depth/focal*64;
+   let ax=(p.x+cos*depth)*64-C*sx,ay=(p.y+sin*depth)*64-C*sy;
+   const light=clamp(.7-depth*.08,.12,.6)+flash;
+   for(let x=0,i=y*W*4;x<W;x++,i+=4,ax+=sx,ay+=sy){
+     if(zones[ay>>6]?.[ax>>6]!==2)continue;
+     const id=(((ay&127)<<7)+(ax&127))*4;
+     data[i]=tex[id]*light+5;data[i+1]=tex[id+1]*light+3;data[i+2]=tex[id+2]*light+11;
+   }
+ }
+ g.putImageData(skyline,0,0);
 }
 // Prolonga as nuvens acima das torres, sem deformar a paisagem ao inclinar a câmera.
 const zenith=canvas(sky.width,sky.height*2);
@@ -265,6 +305,20 @@ function menu(t){
  }
  drawWeapon(g,C,H+5,Math.min(H*.465,W*.69),0,0,t,0);
 }
+function wallTop(game,x,y,type){
+ return game.layout.heights?.[y]?.[x]||(type===2?1.84:1.71)
+}
+// A mesma divisória pode ter acabamentos diferentes em lados opostos.
+// O último piso atravessado pelo raio define qual deles aparece.
+function surfaceAt(game,x,y,face,type){
+ if(type>=5)return walls[type-1];
+ const side=face&2,step=face&1?1:-1;
+ const zone=game.layout.zones?.[side?y+step:y]?.[side?x:x+step];
+ if(zone==null)return walls[type-1];
+ const variants=Art.sectors[zone].walls;
+ const n=side?x+y*3:y+x*3;
+ return variants[n%variants.length];
+}
 // Pintamos uma cópia da face atingida, sem modificar a textura das outras paredes.
 let stains=new WeakMap();
 function bloodOnWalls(game){
@@ -279,10 +333,10 @@ function bloodOnWalls(game){
    if(!type)continue;
    let surface=cache.faces[face];
    if(!surface){
-     surface=canvas(128,128,false);surface.getContext('2d').drawImage(walls[type-1],0,0);
+     surface=canvas(128,128,false);surface.getContext('2d').drawImage(surfaceAt(game,x,y,face,type),0,0);
      cache.faces[face]=surface;
    }
-   const ctx=surface.getContext('2d'),v=128-Math.floor(128*z/(type===2?1.84:1.71));
+   const ctx=surface.getContext('2d'),v=128-Math.floor(128*z/wallTop(game,x,y,type));
    ctx.fillStyle='#6b0113df';
    for(let j=0;j<25;j++){
      const dx=(random()-.5)*24,dy=(random()-.5)*18;
@@ -293,6 +347,36 @@ function bloodOnWalls(game){
  }
  return cache.faces;
 }
+// Projeta apenas as faces dos degraus cruzadas pelo mesmo raio das paredes.
+// O piso do térreo continua usando a projeção por linhas do restante da arena.
+function stairs(spans,p,mid,focal){
+ if(!spans.length)return;
+ const im=g.getImageData(0,0,W,H),data=im.data,stone=Art.sectors[7].floor;
+ for(let i=spans.length-7;i>=0;i-=7){
+   const col=spans[i],dx=spans[i+1],dy=spans[i+2],a=spans[i+3],b=spans[i+4],base=spans[i+5],prev=spans[i+6];
+   const dyTop=focal*(eye-base),end=Math.round(mid+dyTop/a);
+   const start=Math.max(0,Math.round(mid+dyTop/b));
+   if(start>=H&&end>=H)continue;
+   for(let row=start;row<Math.min(H,end);row++){
+     const d=dyTop/(row+.5-mid);
+     const x=(p.x+dx*d)*64,y=(p.y+dy*d)*64,idx=(((y&127)<<7)+(x&127))*4;
+     const offset=(row*W+col)*4,shade=clamp(1.26-d*.09,.29,1.1);
+     data[offset]=stone[idx]*shade+2;
+     data[offset+1]=stone[idx+1]*shade+6;
+     data[offset+2]=stone[idx+2]*shade+16;
+   }
+   if(base<=prev)continue;
+   const foot=Math.round(mid+focal*(eye-prev)/a);
+   const u=((p.x+dx*a+p.y+dy*a)*64)&63;
+   const light=clamp(1.15-a*.065,.35,1);
+   for(let row=Math.max(0,end);row<Math.min(H,foot);row++){
+     const v=(row-end)/(foot-end),off=(row*W+col)*4;
+     const colr=v<.2?0xe1ae65:v>.78||u<3?0x120e23:v>.62?0x5d4962:0x382739;
+     data[off]=(colr>>16)*light;data[off+1]=((colr>>8)&255)*light;data[off+2]=(colr&255)*light;
+   }
+ }
+ g.putImageData(im,0,0)
+}
 function scenery(game,mid,focal,flash){
  const {player:p,map}=game;
  const cos=Math.cos(p.a),sin=Math.sin(p.a);
@@ -302,7 +386,9 @@ function scenery(game,mid,focal,flash){
    g.fillStyle=game.level===1?'#fb640c30':'#8c000553';
    g.fillRect(0,0,W,Math.min(mid,H));
  }
- ground(mid,focal,eye,p.a,p.x,p.y,false,flash);
+ catacombRoof(game.layout.zones,p,mid,focal,cos,sin,flash);
+ ground(mid,focal,eye,p.a,p.x,p.y,false,flash,game);
+ const spans=[],floors=game.layout.floors;
  for(let col=0;col<W;col++){
    const plane=(col-C)/focal;
    const dx=cos-sin*plane,dy=sin+cos*plane;
@@ -310,22 +396,26 @@ function scenery(game,mid,focal,flash){
    const ddx=Math.abs(1/(dx||.00001)),ddy=Math.abs(1/(dy||.00001));
    const stepx=dx<0?-1:1,stepy=dy<0?-1:1;
    let tx=(dx<0?p.x-mx:mx+1-p.x)*ddx,ty=(dy<0?p.y-my:my+1-p.y)*ddy;
-   let side=0,d,block;
+   let side=0,d,block,last=0,entry=.001;
    do{
+     const base=floors[my][mx];
+     if(base>0)spans.push(col,dx,dy,entry,Math.min(tx,ty),base,last);
+     entry=Math.min(tx,ty);last=base;
      if(tx<ty){mx+=stepx;d=tx;tx+=ddx;side=0}
      else{my+=stepy;d=ty;ty+=ddy;side=1}
      block=map[my]?.[mx]??1;
    }while(!block);
    z[col]=d;
    const u=Math.floor((side?p.x+d*dx:p.y+d*dy)*128)&127;
-   const h=focal/d,top=Math.floor(mid-h*(1.71-eye+.13*(block===2))),end=Math.ceil(mid+h*eye);
-   const face=(my*32+mx)*4+side*2+((side?dy:dx)<0?1:0);
-   g.drawImage(faces[face]||walls[block-1],u,0,1,128,col,top,1,end-top);
+   const h=focal/d,top=Math.floor(mid-h*(wallTop(game,mx,my,block)-eye)),end=Math.ceil(mid+h*eye);
+   const face=(my*map[0].length+mx)*4+side*2+((side?dy:dx)<0?1:0);
+   g.drawImage(faces[face]||surfaceAt(game,mx,my,face,block),u,0,1,128,col,top,1,end-top);
    g.globalAlpha=clamp(.12+d*.055+side*.11-flash-(block>=5?.19:0),0,.82);
    g.fillStyle=block===4?'#3b0e18':'#170d1a';
    g.fillRect(col,top,1,end-top);
    g.globalAlpha=1;
  }
+ stairs(spans,p,mid,focal);
 }
 // Faixas no chão e arcos mostram onde o próximo ataque pode atingir.
 function dangerZones(game,mid,focal){
@@ -333,7 +423,7 @@ function dangerZones(game,mid,focal){
  function mark(x,y,width,color){
    const dx=x-p.x,dy=y-p.y,d=dx*co+dy*si;
    if(d<.105)return;
-   const k=focal/d,u=Math.round(C+(dy*co-dx*si)*k),v=Math.floor(mid+(eye-.008)*k);
+   const k=focal/d,u=Math.round(C+(dy*co-dx*si)*k),v=Math.floor(mid+(eye-game.floorAt(x,y)-.008)*k);
    if(u<0||u>=W||v>=H||v+width*k*.18<0||d>z[u])return;
    g.fillStyle=color;
    g.fillRect(u-width*k*.5,v,Math.max(1,width*k),Math.max(1,width*k*.18))
@@ -370,6 +460,34 @@ function dangerZones(game,mid,focal){
      }
    }
  }
+ // O aviso térmico começa antes do dano. Pequenas fagulhas saem do rio.
+ for(const tile of game.layout.special){
+   if(tile.kind==='bridge')continue;
+   const dx=tile.x+.5-p.x,dy=tile.y+.5-p.y,d=dx*co+dy*si;
+   if(d<.24||d>13)continue;
+   const k=focal/d,u=Math.round(C+(dy*co-dx*si)*k);
+   if(u<0||u>=W||z[u]<d)continue;
+   const t=game.time,v=mid+k*eye;
+   if(tile.kind==='vent'){
+     if(game.furnacePhase<1.8)continue;
+     const heat=game.furnacePhase>=2.6;
+     aura(u,v-k*.06,k*1.61,heat?.77:.29+.19*Math.sin(t*23));
+     if(!heat)continue;
+     for(let i=0;i<5;i++){
+       const phase=(t*2+tile.x+tile.y*.13+i*.32)%1;
+       const a=u+k*(i-2)*.13,b=v-k*phase*.78;
+       g.globalAlpha=.83*(1-phase);
+       g.drawImage(ball,a-k*.113,b-k*.27,k*.216,k*.42);
+     }
+     g.globalAlpha=1;
+   }else{
+     const f=(t*.62+tile.x*4.61+tile.y*3.19)%1;
+     if(f<.25)aura(u,v,k*1.3,.19);
+     g.fillStyle=f<.4?'#ffe769':'#f04a1a';
+     g.fillRect(u+k*.12*Math.sin(3*f),v-k*(.06+f*.48),1+k*.013,2+k*.017);
+   }
+ }
+ for(const pt of game.route.slice(0,7))mark(pt.x,pt.y,.11,'#5fffd9');
  for(const ring of game.rings){
    const f=1-ring.life/.48,rad=ring.radius*(ring.style==='void'?1-f:f);
    const shade=energy[ring.style];
@@ -391,13 +509,30 @@ function drawLinks(game,mid,focal){
    if(u<0||u>=W||z[Math.floor(u)]+.12<d)return null;
    return [u,mid+focal*(eye-v.z)/d]
  }
+ // As correntes acompanham as duas margens de cada ponte.
+ for(const post of game.layout.props){
+   if(post.kind!=='post'||game.layout.terrain[(post.y|0)+1]?.[post.x|0]!=='lava')continue;
+   let last;
+   for(let j=0;j<=42;j++){
+     const t=j/42,pt=project({x:post.x,y:post.y+t*6,z:.89-1.92*t*(1-t)});
+     if(last&&pt){
+       const depth=(post.x-p.x)*co+(post.y+t*6-p.y)*si;
+       const size=clamp(focal*.037/depth,1,13);
+       g.lineWidth=size*1.8;g.strokeStyle='#150d1d';
+       g.beginPath();g.moveTo(...last);g.lineTo(...pt);g.stroke();
+       g.lineWidth=size;g.strokeStyle=j%2?'#e09156':'#71586a';g.stroke();
+     }
+     last=pt;
+   }
+ }
  const lines=game.links.slice();
  for(const e of game.enemies){
    if(e.wind<=0||e.frozen>0)continue;
    if(e.kind==='eye'||e.kind==='leviathan'&&e.pattern===1){
      for(const angle of e.kind==='eye'?[0]:[-.36,0,.36]){
        const end=game.trace(e,e.aim+angle,15);
-       lines.push({a:{x:e.x,y:e.y,z:.72},b:{...end,z:.34},style:'laser',guide:true,life:.58,duration:1});
+       const startZ=game.floorAt(e.x,e.y)+.56;
+       lines.push({a:{x:e.x,y:e.y,z:startZ},b:{...end,z:startZ+(e.slope||0)*Math.hypot(end.x-e.x,end.y-e.y)},style:'laser',guide:true,life:.58,duration:1});
      }
    }else if(e.patient?.hp>0&&game.clear(e,e.patient)){
      lines.push({a:{x:e.x,y:e.y,z:.71},b:{x:e.patient.x,y:e.patient.y,z:.61},style:'heal',guide:true,life:.66,duration:1})
@@ -457,10 +592,56 @@ function device(o,x,y,k,t){
    }
  }
 }
+// Silhuetas do visor e projéteis do arsenal.
+const silhouettes={};
+for(const [kind,frames] of Object.entries(sprites)){
+ if(roster[kind])silhouettes[kind]=colored(frames[0],'#5aeafa');
+}
+function blades(frame){
+ const c=canvas(44,44),ctx=c.getContext('2d');
+ for(let y=0;y<44;y++)for(let x=0;x<44;x++){
+   const r=Math.hypot(x-21.5,y-21.5),a=Math.atan2(y-21.5,x-21.5);
+   const tooth=((a+PI)*2.55+frame/5)%1;
+   if(r>16+tooth*6||r<3)continue;
+   ctx.fillStyle=r<6?'#602325':r<8?'#ffc267':r<13?'#42404a':r<15?'#17141f':
+     tooth<.23?'#db4834':Math.sin(a*4+frame*.3)>.5?'#fffbea':'#c0ccd0';
+   ctx.fillRect(x,y,1,1)
+ }
+ return c;
+}
+const bladeFrames=Array.from({length:5},(_,i)=>blades(i));
+const plasmaBall=colored(ball,'#52deff');
+function fleshOrb(){
+ const c=canvas(44,44),ctx=c.getContext('2d'),random=rng(777);
+ for(let i=0;i<58;i++){
+   const a=i*2.4,d=17*Math.sqrt(random()),u=(22+d*Math.cos(a))|0,v=(22+d*Math.sin(a))|0;
+   for(let j=0;j<3;j++){
+     ctx.fillStyle=['#4b031e','#ad0920',i%3?'#e33941':'#ffbb8d'][j];
+     const size=5-j*2;
+     ctx.fillRect(u-size-j,v-size-j,size*2,size*2);
+   }
+ }
+ return c
+}
+const fleshBall=fleshOrb();
+function combatMarker(o,x,y,h){
+ const s=clamp(Math.round(h*.026),1,4),cx=Math.round(x),cy=Math.round(y-h)-s*4;
+ if(o.ally){
+   g.fillStyle='#61ffac';
+   g.fillRect(cx-6*s,cy,12*s,2*s);g.fillRect(cx-s,cy-3*s,2*s,8*s);
+ }else if(o.marked>0){
+   g.fillStyle='#ffea6f';
+   for(let i=-5;i<=5;i++){
+     g.fillRect(cx+i*s,cy+Math.abs(i)*s,2*s,s*2);
+     g.fillRect(cx+i*s,cy-Math.abs(i)*s,2*s,s*2);
+   }
+   g.fillRect(cx,cy-7*s,2*s,15*s);
+ }
+}
 function objects(game,mid,focal){
  const {player:p,time:t}=game,cos=Math.cos(p.a),sin=Math.sin(p.a);
  const list=[];
- for(const group of [game.decals,game.pools,game.items,game.corpses,game.devices,game.enemies,game.shots,game.bits]){
+ for(const group of [game.decals,game.pools,game.items,game.layout.props,game.remains,game.corpses,game.devices,game.enemies,game.allies,game.shots,game.bits]){
    for(const obj of group){
      const flight=obj.fromX!=null?Math.max(0,1-obj.age/.31):0;
      let dx=(flight?obj.x+(obj.fromX-obj.x)*flight:obj.x)-p.x,dy=(flight?obj.y+(obj.fromY-obj.y)*flight:obj.y)-p.y;
@@ -475,8 +656,8 @@ function objects(game,mid,focal){
  const layer=entry=>entry.dist-(entry.obj.kind==='vortex'?1.6:0);
  list.sort((a,b)=>layer(b)-layer(a));
  for(const {obj:o,k,x,dist} of list){
-   const kind=o.kind;
-   let y=mid+(eye-(o.z||0))*k;
+   const kind=o.kind||'remains',floor=game.floorAt(o.x,o.y);
+   let y=mid+(eye-(o.z??floor))*k;
    const idx=clamp(Math.round(x),0,W-1);
    if(kind==='mine'||kind==='vortex'){
      const flight=Math.max(0,1-o.age/.31);
@@ -542,7 +723,11 @@ function objects(game,mid,focal){
      continue;
    }
    let frame=sprites[kind],effect=0,w,h;
-   if(kind==='corpse'){
+   if(['statue','pew','post','rail','altar','torchStand','remains'].includes(kind)){
+     const byHeight=['statue','post','torchStand'].includes(kind);
+     h=(kind==='remains'?.64:o.size)*k*(byHeight?1:frame.height/frame.width);
+     if(kind==='torchStand'||kind==='altar')effect=kind==='altar'?.24:.78+.11*Math.sin(11*t);
+   }else if(kind==='corpse'){
      const frames=sprites[o.sprite];
      frame=frames[o.life>.18?6:7]||frames[0];
      h=roster[o.sprite].height*k*(frames.length>4?.93:(.35+o.life*1.55));
@@ -556,6 +741,18 @@ function objects(game,mid,focal){
      frame=frame[pose];
      y-=game.bodyBase(o)*k;
      h=k*game.bodyHeight(o);
+   }else if(['plasma','frag','shard','meteor','disc','flesh'].includes(kind)){
+     frame=kind==='plasma'?plasmaBall:kind==='disc'?bladeFrames[Math.floor(t*38)%5]:kind==='flesh'?fleshBall:kind==='meteor'?ball:rock;
+     h=k*o.size;effect=kind==='disc'?0:kind==='plasma'?.93:.52;
+     if(kind==='meteor'&&dist<z[idx]){
+       aura(x,y-h*.5,h*4,.86);
+       for(let j=0;j<5;j++){
+         g.globalAlpha=.75-j*.13;
+         g.drawImage(rock,x-h*(.41-.046*j),y-h*(1+j*.53),h*(.82-.092*j),h*1.8);
+       }
+       g.globalAlpha=1;
+     }
+     y+=h*.5;
    }else if(kind==='venom'||kind==='bolt'||kind==='ball'||kind==='orb'||kind==='rocket'){
      frame=kind==='venom'?venomBall:kind==='bolt'?bolt:kind==='orb'?magic:kind==='rocket'?rock:ball;
      h=k*o.size;effect=kind==='venom'||kind==='bolt'?.91:1.1;
@@ -569,6 +766,11 @@ function objects(game,mid,focal){
    w=h*frame.width/frame.height;
    if(h<1||x+w/2<0||x-w/2>W||y-h>H||y<0)continue;
    let left=Math.max(0,Math.floor(x-w/2)),right=Math.min(W,Math.ceil(x+w/2));
+   if(game.scan&&o.maxHp&&!o.ally&&dist>z[idx]&&dist<34){
+     g.globalCompositeOperation='lighter';g.globalAlpha=.62;
+     g.drawImage(silhouettes[kind],Math.floor(x-w/2),Math.floor(y-h),Math.ceil(w),Math.ceil(h));
+     g.globalCompositeOperation='source-over';g.globalAlpha=1;
+   }
    while(left<right&&z[left]<dist)left++;
    while(right>left&&z[right-1]<dist)right--;
    if(right<=left)continue;
@@ -585,10 +787,22 @@ function objects(game,mid,focal){
      }
      g.clip();
    }
-   if(!o.z&&(!effect||kind==='torch'||kind==='relic'))shadow(x,mid+(eye-.005)*k,w*.83);
+   if(o.z==null)shadow(x,mid+(eye-floor-.005)*k,w*.83);
+   if(kind==='remains')g.globalAlpha=clamp(o.life*.9);
+   if(o.ally)g.globalAlpha=.78;
    if(kind==='corpse')g.globalAlpha=Math.min(1,o.life*4.7);
    if(o.ghost>0)g.globalAlpha=.29+.12*Math.sin(t*14);
+   if(o.flip){g.save();g.translate(u*2+Math.ceil(w),0);g.scale(-1,1)}
    g.drawImage(frame,u,top,Math.ceil(w),Math.ceil(h));g.globalAlpha=1;
+   if(o.flip)g.restore();
+   if(o.ally||o.marked>0)combatMarker(o,x,y,h);
+   if(o.ally||o.infected>0){
+     aura(x,y-h*.43,h*1.22,.43,o.ally?cyan:acid);
+     for(let j=0;j<11;j++){
+       g.fillStyle=o.ally?'#6dffdf':'#bfff38';
+       g.fillRect(x+w*Math.sin(1.2*t+j*4.25)*.4,y-h*((j*.37+t*.85)%1),2,2)
+     }
+   }
    if(o.frozen>0){
      aura(x,y-h*.41,h*1.4,.59,cyan);
      for(let i=0;i<12;i++){
@@ -640,7 +854,7 @@ function objects(game,mid,focal){
      }
    }
    if(clip)g.restore();
-   if(effect&&z[idx]>dist)aura(x,y-h*(kind==='torch'?.8:.52),h*(kind==='torch'?1.28:2.7),Math.min(.84,effect),kind==='orb'?violet:kind==='venom'?acid:glow);
+   if(effect&&z[idx]>dist)aura(x,y-h*(kind==='torch'||kind==='torchStand'?.8:.52),h*(kind==='torch'||kind==='torchStand'?1.28:2.7),Math.min(.84,effect),kind==='plasma'?cyan:kind==='orb'?violet:kind==='venom'?acid:glow);
  }
 }
 function projectAttack(game){
@@ -685,7 +899,7 @@ function draw(game){
  const target=act?.target;
  const d=target?Math.hypot(target.x-p.x,target.y-p.y):1;
  const focal=F*(1-burst*.14-p.crouch*.054-focus*clamp(1-d,.0,.45));
- const targetEye=target?clamp(game.bodyBase(target)+game.bodyHeight(target)*.56,.29,.92):.64;
+ const targetEye=target?game.floorAt(target.x,target.y)+clamp(game.bodyBase(target)+game.bodyHeight(target)*.56,.29,.92):.64;
  eye=game.eyeHeight+(targetEye-game.eyeHeight)*focus;
  const sway=Math.sin(game.walk)*p.moving*.012+(Math.random()-.5)*game.shake*.025;
  const mid=Math.round((H>>1)+focal*game.viewTilt+H*sway);
@@ -705,8 +919,18 @@ function draw(game){
    }
    g.restore()
  }
+ if(game.scan){
+   g.fillStyle='#07304340';g.fillRect(0,0,W,H);
+   g.strokeStyle='#71e7f880';g.lineWidth=1;
+   g.beginPath();g.arc(C,H/2,H*.31,0,PI*2);g.stroke();
+   for(let i=-5;i<=5;i++){
+     if(!i)continue;
+     g.fillStyle='#a6fcffb8';g.fillRect(C+i*12,H/2-2,1,5);
+     g.fillRect(C-2,H/2+i*12,5,1)
+   }
+ }
  projectAttack(game);
- drawWeapon(g,C,H+3+(game.swap*.84+.1*burst+p.crouch*.065)*H,Math.min(H*.47,W*.65),p.weapon,game.recoil,game.walk*.1+t*.5,p.moving,game.serial);
+ drawWeapon(g,C,H+3+(game.swap*.84+.1*burst+p.crouch*.065)*H,Math.min(H*.47,W*.65),p.weapon,game.recoil,game.walk*.1+t*.5,p.moving,game.serial,game);
  if(game.red>0||game.gold>0){
    const v=g.createRadialGradient(C,H*.5,0,C,H*.5,W*.56);
    v.addColorStop(0,'#55000000');v.addColorStop(1,game.red>0?'#e50005':'#ffa900');
@@ -735,19 +959,28 @@ function radar(game,canvas){
  const {player:p,map,enemies}=game;
  const big=!!canvas;
  const ctx=big?canvas.getContext('2d'):g;
- const s=big?12:Math.max(2,Math.floor(Math.min(H*.009,W*.006)));
+ const {zones,landmarks,terrain}=game.layout;
+ const s=big?16:Math.min(H*.214/map.length,W*.174/map[0].length);
  const w=map[0].length*s,h=map.length*s;
  const x=big?0:Math.floor(W*.02),y=big?0:Math.floor(Math.max(.114*H,58*H/innerHeight));
  if(big){canvas.width=w;canvas.height=h}
  ctx.fillStyle=big?'#241a20':'#130b17ad';ctx.fillRect(x-2,y-2,w+4,h+4);
- const wall=big?'#866d66':'#8b7473';
+ const wall=big?'#75605c':'#937977';
  function block(col,row,color){
    ctx.fillStyle=color;
-   ctx.fillRect(x+col*s,y+row*s,s,s);
+   const u=Math.round(x+col*s),v=Math.round(y+row*s);
+   ctx.fillRect(u,v,Math.round(x+(col+1)*s)-u,Math.round(y+(row+1)*s)-v);
  }
  map.forEach((row,i)=>row.forEach((stone,j)=>{
    if(stone)block(j,i,stone===5?'#ff762a':wall);
-   else if(big&&(i+j)%2===0)block(j,i,'#291e24')
+   else{
+     const ground=terrain[i][j];
+     if(ground==='lava')block(j,i,(i+j)%2?'#bf3912':'#a82c12');
+     else if(ground==='bridge')block(j,i,'#92674a');
+     else if(ground==='vent')block(j,i,'#ed4a26');
+     else if(ground==='step'||ground==='balcony')block(j,i,ground==='step'&&i%2?'#385f61':'#214949');
+     else if(big)block(j,i,landmarks[zones[i][j]].color+((i+j)%2?'28':'22'));
+   }
  }));
  for(const secret of game.secrets){
    if(map[secret.y][secret.x])for(const cell of secret.cells)block(cell.x,cell.y,wall);
@@ -765,6 +998,24 @@ function radar(game,canvas){
      if(o.kind==='ammo'){ctx.fillRect(px-4,py-4,3,8);ctx.fillRect(px+1,py-4,3,8)}
    }
  }
+ if(game.route.length){
+   ctx.strokeStyle='#4dffcd';ctx.lineWidth=big?5:1.35;ctx.beginPath();
+   ctx.moveTo(x+p.x*s,y+p.y*s);
+   for(const pt of game.route)ctx.lineTo(x+pt.x*s,y+pt.y*s);
+   ctx.stroke();
+   dot(game.route.at(-1),'#7fffe8',big?8:2);
+ }
+ if(big){
+   ctx.font='24px AbismoPixel,monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+   for(const [i,o] of landmarks.entries()){
+     const cx=Math.round(o.x*s),cy=Math.round(o.y*s);
+     ctx.fillStyle='#160d16';ctx.fillRect(cx-20,cy-20,40,40);
+     ctx.fillStyle=i===game.destination?'#60ffd7':o.color;
+     ctx.fillRect(cx-17,cy-17,34,34);
+     ctx.fillStyle='#160d16';ctx.fillText(String(i+1),cx,cy+1);
+   }
+ }
+ for(const o of game.allies)dot(o,'#58f7bb',big?5:1);
  for(const o of game.devices)dot(o,o.kind==='mine'?'#ffc45d':'#cd65ff',big?4:1);
  for(const e of enemies){
    if(e.wind>0||e.rival){
@@ -775,7 +1026,7 @@ function radar(game,canvas){
    dot(e,big?'#ff493e':roster[e.kind].color,big?4:1)
  }
  ctx.save();ctx.translate(x+p.x*s,y+p.y*s);ctx.rotate(p.a);
- if(big)ctx.scale(2.5,2.5);
+ if(big)ctx.scale(3.1,3.1);else ctx.scale(.82,.82);
  ctx.fillStyle='#fff6cc';ctx.strokeStyle='#18090b';ctx.lineWidth=1;
  ctx.beginPath();ctx.moveTo(6,0);ctx.lineTo(-3,-3.5);ctx.lineTo(-2,0);ctx.lineTo(-3,3.5);ctx.closePath();ctx.stroke();ctx.fill();ctx.restore()
 }

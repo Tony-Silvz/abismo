@@ -6,6 +6,7 @@ $('logo').appendChild(Art.logo);
 const held=new Map(),pressed=new Set();
 const controls=window.Controls,keyName=controls.primary;
 const gunKey=i=>keyName('gun'+i);
+const ammoLeft=(p,i)=>i===17?Math.max(0,Math.floor((p.hp-1)/7)):p.ammo[i];
 let mode='menu',game,previous=performance.now(),lastPaint=0;
 const {guns,roster}=window.Abismo;
 const slots=guns.map((gun,i)=>{
@@ -158,16 +159,29 @@ function updateHUD(){
  $('ttl').style.transform='scaleX('+game.comboTime/5+')';
  $('boost').style.transform='scaleX('+(1-p.dashCD/1.2)+')';
  $('glide').style.transform='scaleX('+(1-p.slideCD/.93)+')';
+ const area=game.layout.landmarks[game.region];
+ setText('region',area.name);
+ $('region').style.color=area.color;
+ const dest=game.layout.landmarks[game.destination];
+ setText('waypoint',dest?'› '+dest.name+' • '+game.route.length+' m':'');
+ const power=game.charge||game.spin;
+ const label=game.scan?'Visão espectral':power?(game.charge?'Carga ':'Rotação ')+Math.round(100*power)+'%':
+   p.weapon===19?'Pecado '+p.sin+' / 10':p.weapon===25?'Ecos '+game.history.length:
+   p.weapon===17?'7 de vida por tiro':game.allies.length?'Aliados '+game.allies.length:'';
+ $('power').hidden=!label;setText('power',label);
  setText('stage','Horda '+game.wave+' • '+game.name);
  setText('tally',game.remaining+(game.remaining===1?' restante':' restantes')+' • '+p.kills+(p.kills===1?' abate':' abates'));
  setText('hp',p.hp);setText('armor',p.armor);
- setText('ammo',isFinite(p.ammo[p.weapon])?p.ammo[p.weapon]:'∞');setText('gun',guns[p.weapon].name);
+ setText('ammo',isFinite(ammoLeft(p,p.weapon))?ammoLeft(p,p.weapon):'∞');setText('gun',guns[p.weapon].name);
  $('loadout').style.setProperty('--gunColor',guns[p.weapon].color);
  slots.forEach((el,i)=>{
+   el.hidden=Math.floor(i/6)!==Math.floor(p.weapon/6);
    el.classList.toggle('equipped',p.weapon===i);
-   el.classList.toggle('empty',p.ammo[i]===0);
+   el.classList.toggle('empty',ammoLeft(p,i)===0);
  });
- $('ammo').classList.toggle('unlimited',!isFinite(p.ammo[p.weapon]));
+ $('ammo').classList.toggle('unlimited',!isFinite(ammoLeft(p,p.weapon)));
+ const alt=[0,1,2,12,13,14].includes(p.weapon)?keyName('alt')+' • Secundário   /   ':'';
+ $('slots').dataset.tip=alt+keyName('arsenal')+' • Arsenal';
  setText('notice',game.messageTime>0?game.message:'');
  $('banner').hidden=game.intro<=0&&!game.rest;
  if(game.rest){
@@ -277,7 +291,7 @@ function help(tab=0){
  const pair=(a,b)=>keyName(a)+' / '+keyName(b);
  const summary=
    line('Mover',['forward','left','back','right'].map(keyName).join(' '))+line('Mirar / Centralizar','Mouse / '+keyName('center'))+
-   line('Atirar',controls.all('fire'))+line('Dash / Correr',keyName('dash')+' / Segure '+keyName('dash'))+
+   line('Atirar / Secundário',controls.all('fire')+' / '+keyName('alt'))+line('Dash / Correr',keyName('dash')+' / Segure '+keyName('dash'))+
    line('Deslizar / Executar',pair('slide','execute'))+line('Salto duplo',keyName('jump')+' duas vezes')+
    line('Mapa / Arsenal',pair('map','arsenal'))+line('Próxima arma',controls.all('next'))+line('Arma anterior',controls.all('prev'))+
    line('Pausar','Esc ou '+keyName('pause'))+line('Som / Tela cheia',pair('mute','full'));
@@ -285,7 +299,7 @@ function help(tab=0){
  const tabs='<div class="guideTabs">'+names.map((title,i)=>'<button aria-pressed="'+(i===tab)+'">'+title+'</button>').join('')+'</div>';
  const body='<div class="controls">'+summary+'</div>';
  const tactics='<div class="controls tactics">'+
-   '<p><strong>Exploração</strong> • A cada cinco hordas, derrote o chefe para abrir um novo mapa. '+keyName('skip')+' pula o intervalo.</p>'+
+   '<p><strong>Exploração</strong> • Use '+keyName('map')+' e clique em uma região para traçar uma rota. A cada cinco hordas, vença o chefe para mudar de mapa. '+keyName('skip')+' pula o intervalo.</p>'+
    '<p><strong>Passagens</strong> • Atire nas rachaduras laranja ou use o dash. Atire nos selos dourados para encontrar relíquias que restauram vida, armadura e munição.</p>'+
    '<p><strong>Esquiva</strong> • Segure uma direção e aperte '+keyName('dash')+'. Deslize sob projéteis e lasers ou salte sobre ácido e tremores.</p>'+
    '<p><strong>Rivalidade</strong> • Atraia um disparo para outro monstro. Quem for atingido pode revidar. Chefes mantêm o foco em você.</p>'+
@@ -302,24 +316,44 @@ function equip(i){
 function tactical(){
  mode='map';release();audio.mode('pause');sfx('click');
  const count=game.secrets.filter(o=>o.found).length;
- const keys=[['#fff6cc','Você'],['#ff493e','Inimigo'],['#ff762a','Atalho'],['#83ef97','Vida'],['#74beff','Armadura'],['#ffc48d','Munição'],['#ffe578','Relíquia']];
- panel(game.name,'<canvas id="tactical" aria-label="Mapa da arena"></canvas><div id="legend">'+
+ const keys=[['#fff6cc','Você'],['#ff493e','Inimigo'],['#58f7bb','Aliado'],['#ff762a','Atalho'],['#83ef97','Vida'],['#74beff','Armadura'],['#ffc48d','Munição'],['#ffe578','Relíquia']];
+ panel(game.name,'<div class="atlas"><canvas id="tactical" aria-label="Mapa da arena"></canvas>'+
+   '<div class="itinerary"><div id="regions"></div><p id="routeHint"></p></div></div><div id="legend">'+
    keys.map(([color,name])=>'<span style="color:'+color+'">'+name+'</span>').join('')+'</div>'+
-   '<p>Relíquias '+count+' / '+game.secrets.length+' • Procure o selo dourado nas paredes</p>',[['Voltar',play]]);
- Render.radar(game,$('tactical'))
+   '<p>Relíquias '+count+' / '+game.secrets.length+' • Atire nos selos dourados</p>',[['Voltar',play]]);
+ const list=$('regions'),areas=game.layout.landmarks;
+ function redraw(){
+   const dest=game.destination;
+   Array.from(list.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(dest===i)));
+   setText('routeHint',dest===null?'Escolha um setor para marcar a rota.':areas[dest].hint+' Clique de novo para remover.');
+   Render.radar(game,$('tactical'))
+ }
+ areas.forEach(({name,color},i)=>{
+   const b=document.createElement('button');
+   b.style.setProperty('--zone',color);
+   b.innerHTML='<b>'+(i+1)+'</b>'+name+(i===game.region?'<small>Aqui</small>':'');
+   b.onclick=()=>{sfx('click');game.markRegion(game.destination===i?null:i);redraw()};
+   list.append(b);
+ });
+ $('tactical').onclick=e=>{
+   const rect=e.currentTarget.getBoundingClientRect();
+   const x=Math.floor((e.clientX-rect.left)*game.map[0].length/rect.width),y=Math.floor((e.clientY-rect.top)*game.map.length/rect.height);
+   if(!game.map[y]?.[x])list.children[game.layout.zones[y][x]].click()
+ };
+ redraw()
 }
 function armory(){
  mode='arsenal';release();audio.mode('pause');sfx('click');
  const p=game.player;
- panel('Arsenal','<div id="armory"></div><p id="equipHint"></p>',[['Voltar',play]]);
+ panel('Arsenal','<div class="arsenalGrid"><div id="armory"></div><p id="equipHint"></p></div>',[['Voltar',play]]);
  guns.forEach((gun,i)=>{
    const b=document.createElement('button');
    b.style.setProperty('--tint',gun.color);b.setAttribute('aria-label',gun.name);
-   b.innerHTML='<span>'+gunKey(i)+'</span><small>'+(isFinite(p.ammo[i])?p.ammo[i]:'∞')+'</small>';
+   b.innerHTML='<span>'+gunKey(i)+'</span><small>'+(isFinite(ammoLeft(p,i))?ammoLeft(p,i):'∞')+'</small>';
    b.append(iconFor(i,true),gun.name);
    b.classList.toggle('selected',p.weapon===i);
    b.disabled=!p.ammo[i];
-   b.onfocus=b.onmouseenter=()=>setText('equipHint',gun.info);
+   b.onfocus=b.onmouseenter=()=>setText('equipHint',gun.info.replace(/sec\./gi,keyName('alt')));
    b.onclick=()=>equip(i);
    $('armory').appendChild(b);
  });
@@ -408,7 +442,7 @@ document.addEventListener('keydown',e=>{
    e.preventDefault();
    const items=[...$('armory').children];
    let j=items.indexOf(document.activeElement);
-   const inc={ArrowUp:-4,ArrowDown:4,ArrowLeft:-1,ArrowRight:1}[k];
+   const inc={ArrowUp:-6,ArrowDown:6,ArrowLeft:-1,ArrowRight:1}[k];
    for(let n=0;n<items.length;n++){
      j=(j+items.length+inc)%items.length;
      if(!items[j].disabled){items[j].focus();break}
@@ -487,7 +521,7 @@ function update(dt){
  const input={
    jump:pressed.has('jump'),slide:pressed.has('slide'),execute:pressed.has('execute'),
    dash:pressed.has('dash'),skip:pressed.has('skip'),strafe:key('right')-key('left'),forward:key('forward')-key('back'),
-   turn:key('turnRight')-key('turnLeft'),fire:key('fire'),run:key('dash')
+   turn:key('turnRight')-key('turnLeft'),fire:key('fire'),alt:key('alt'),run:key('dash')
  };
  pressed.clear();
  while(dt>0){

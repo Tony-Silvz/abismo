@@ -549,7 +549,27 @@
   const flashScale = [1.1, .8, 1.13, 1.5, .84];
   const muzzle = [8, 8, 10, 12, 8];
 
-  window.drawWeapon = function (ctx, x, bottom, width, type = 0, recoil = 0, time = 0, moving = 0) {
+  // Seis tubos giram sob o freio de boca da metralhadora.
+  const rotor = [];
+  function tubes(frame) {
+    return raster(W, H, box => {
+      for(let y=9;y<=30;y++){
+        const radius=8+y*.37;
+        for(let x=-Math.floor(radius);x<radius;x++){
+          const u=Math.asin((x+.5)/(radius+.5))*3/Math.PI+frame/12;
+          const i=Math.floor((u-Math.floor(u))*12);
+          box(x,y,1,1,steel[[0,1,3,6,5,4,4,3,2,1,2,0][i]]);
+        }
+      }
+      for(const [y,r] of [[8,13],[25,21]]){
+        box(-r,y,2*r,6,ink);
+        box(1-r,y+1,2*r-2,3,steel[3]);
+        box(3-r,y+1,r-2,1,steel[6]);
+        for(let x=-r+2;x<r-1;x+=6)box(x,y+3,3,1,fire[4]);
+      }
+    });
+  }
+  window.drawWeapon = function (ctx, x, bottom, width, type = 0, recoil = 0, time = 0, moving = 0, serial = 0, state) {
     if (!Number.isInteger(type) || type < 0 || type >= kickStrength.length) type = 0;
     const kick = Math.max(0, Math.min(1, recoil));
     const bright = kick > flashLimit[type];
@@ -578,7 +598,19 @@
       ctx.drawImage(flame, Math.round(cx - 10 * scale), Math.round(top - 17 * scale),
         Math.round(20 * scale), Math.round(24 * scale));
     }
-    ctx.drawImage(gun, Math.round(cx - width / 2), top, Math.round(width), Math.max(Math.ceil(H * scale), Math.ceil(bottom - top)) + 1);
+    const left=Math.round(cx-width/2), height=Math.max(Math.ceil(H*scale),Math.ceil(bottom-top))+1;
+    ctx.drawImage(gun,left,top,Math.round(width),height);
+    if(type===1){
+      const spin=state?.spin||0;
+      const frame=spin||kick?Math.floor(time*(spin>.65?126:61))%12:0;
+      ctx.drawImage(rotor[frame]||(rotor[frame]=tubes(frame)),left,top,Math.round(width),height);
+    }
+    if(type===2&&state?.charge>0){
+      const size=(.24+state.charge*.82)*scale;
+      const frame=Math.floor(time*38)%4+4;
+      const aura=flares[frame]||(flares[frame]=flash(frame-4,true));
+      ctx.drawImage(aura,Math.round(cx-76*size),Math.round(top+9*scale-86*size),Math.round(152*size),Math.round(132*size));
+    }
     ctx.restore();
   };
 })();

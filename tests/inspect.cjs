@@ -30,7 +30,7 @@ withGamePage(async(page,origin)=>{
    await button('Táticas').click();await snap('taticas');
    await page.getByText('Rivalidade',{exact:true}).waitFor();
    await button('Armas').click();await snap('armas');
-   check.equal(await page.locator('.entry').count(),12);
+   check.equal(await page.locator('.entry').count(),26);
    await button('Bobina Tesla').click();await button('Testar disparo').click();await snap('guia-tesla');
    await button('Inimigos').click();await snap('monstros');
    check.equal(await page.locator('.entry').count(),14);
@@ -51,7 +51,7 @@ withGamePage(async(page,origin)=>{
    const baseState=await page.locator('#hud').textContent();
    await snap('arsenal');
    await page.keyboard.press('ArrowRight');
-   check.equal(await page.locator('#armory button:focus').getAttribute('aria-label'),'Metralhadora');
+   check.equal(await page.locator('#armory button:focus').getAttribute('aria-label'),'Metralhadora rotativa');
    check.equal(await page.locator('#hud').textContent(),baseState);
    await button('Bobina Tesla').click();
    await page.locator('#gun').getByText('Bobina Tesla').waitFor();
@@ -67,7 +67,7 @@ withGamePage(async(page,origin)=>{
    await page.keyboard.up('KeyJ');
    await snap('rajada');
    console.log('Após rajada:',await page.locator('#hud').innerText());
-   for(const [key,name] of [['3','Plasma'],['4','Lança-foguetes'],['5','Lança-chamas']]){
+   for(const [key,name] of [['3','Canhão de plasma'],['4','Lança-foguetes'],['5','Lança-chamas']]){
      await page.keyboard.press('Digit'+key);
      await page.locator('#gun').getByText(name,{exact:true}).waitFor();
      const last=+(await page.locator('#ammo').textContent());
@@ -76,7 +76,7 @@ withGamePage(async(page,origin)=>{
      await page.keyboard.up('KeyJ');await snap('gun'+key)
    }
    await page.keyboard.press('KeyP');await button('Nova partida').click();
-   for(const [key,name] of [['6','Bobina Tesla'],['7','Criocanhão'],['8','Pistolas duplas'],['9','Motosserra'],['0','Besta vampírica'],['Z','Lança-minas'],['X','Singularidade']]){
+   for(const [key,name] of [['6','Bobina Tesla'],['7','Criogênica'],['8','Pistolas duplas'],['9','Motosserra'],['0','Besta vampírica'],['Z','Lança-minas'],['X','Gravitacional']]){
      await page.keyboard.press((/\d/.test(key)?'Digit':'Key')+key);
      await page.locator('#gun').getByText(name,{exact:true}).waitFor();
      const last=await page.locator('#ammo').textContent();
@@ -194,5 +194,5 @@ withGamePage(async(page,origin)=>{
    await page.waitForFunction(()=>window.fixture.devices.some(o=>o.age>.7));
    await snap('vortex');await page.keyboard.up('KeyJ');
    await page.waitForFunction(()=>window.fixture.rings.some(r=>r.style==='void'));
-   console.log('Leviatã, Tesla, singularidade verificados');
+   console.log('Leviatã, Tesla, Gravitacional verificados');
 }).catch(e=>{console.error(e);process.exitCode=1})

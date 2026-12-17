@@ -45,7 +45,7 @@ test('O foguete pode acertar o chão ou cruzar o céu acima da arena',()=>{
   for(const pitch of [-.6,.6]){
     const {game,p,e}=scene('demon',6);
     p.pitch=pitch;p.weapon=3;game.fire();
-    for(let i=0;i<180;i++)game.projectiles(1/90);
+    for(let i=0;i<540&&game.shots.length;i++)game.projectiles(1/90);
     assert.equal(game.shots.length,0);
     assert.equal(game.bits.some(b=>b.kind==='blast'),pitch<0);
     assert.equal(p.hp<100,pitch<0);assert.equal(e.hp,e.maxHp)

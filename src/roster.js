@@ -1,20 +1,34 @@
 (() => {
 'use strict';
 const guns=[
- {name:'Escopeta',sfx:'shotgun',rate:.66,kick:.37,recover:3.7,max:Infinity,initial:Infinity,pack:0,color:'#ffb45e',info:'Espalha chumbo de perto. Munição infinita.'},
- {name:'Metralhadora',sfx:'machine',rate:.105,kick:.17,recover:10,max:240,initial:70,pack:50,color:'#f7da81',info:'Fogo contínuo e preciso contra alvos ágeis.'},
- {name:'Plasma',sfx:'plasma',rate:.5,kick:.28,recover:2.85,max:36,initial:12,pack:7,color:'#70f6ff',info:'O raio atravessa inimigos alinhados e ignora escudos.'},
+ {name:'Escopeta',sfx:'shotgun',rate:.66,kick:.37,recover:3.7,max:Infinity,initial:Infinity,pack:0,color:'#ffb45e',info:'Chumbo infinito. Sec. dispara cartuchos incendiários.'},
+ {name:'Metralhadora rotativa',sfx:'machine',rate:.105,kick:.17,recover:10,max:240,initial:70,pack:50,color:'#f7da81',info:'Fogo contínuo. Segure o sec. para acelerar os canos antes de atirar.'},
+ {name:'Canhão de plasma',sfx:'plasma',rate:.5,kick:.28,recover:2.85,max:36,initial:12,pack:7,color:'#70f6ff',info:'Raio perfurante. Segure e solte o sec. para lançar plasma carregado.'},
  {name:'Lança-foguetes',sfx:'rocket',rate:.98,kick:.56,recover:1.86,max:18,initial:5,pack:3,color:'#ff7141',info:'Explode em área. Mantenha distância da explosão.'},
  {name:'Lança-chamas',sfx:'flame',rate:.1,kick:.08,recover:9.1,max:160,initial:55,pack:38,color:'#ff9b39',info:'Incendeia grupos próximos. O fogo continua a causar dano.'},
  {name:'Bobina Tesla',sfx:'tesla',rate:.39,kick:.16,recover:3,max:48,initial:18,pack:10,color:'#a6adff',info:'O raio salta entre até quatro alvos próximos.'},
- {name:'Criocanhão',sfx:'cryo',rate:.68,kick:.28,recover:2,max:24,initial:9,pack:5,color:'#83edff',info:'Congele um grupo e acerte de novo para estilhaçar o gelo.'},
+ {name:'Criogênica',sfx:'cryo',rate:.68,kick:.28,recover:2,max:24,initial:9,pack:5,color:'#83edff',info:'Congele um grupo e acerte de novo para estilhaçar o gelo.'},
  {name:'Pistolas duplas',sfx:'twins',rate:.15,kick:.13,recover:6.6,max:180,initial:60,pack:36,color:'#ffde91',info:'Disparos alternados. Acerte o centro do alvo para dobrar o dano.'},
  {name:'Motosserra',sfx:'saw',rate:.095,kick:.084,recover:9.1,max:Infinity,initial:Infinity,pack:0,color:'#ffad4c',info:'Corta vários inimigos de perto e interrompe ataques leves.'},
  {name:'Besta vampírica',sfx:'crossbow',rate:.72,kick:.19,recover:1.51,max:28,initial:8,pack:5,color:'#ff6689',info:'O virote recupera até 9 de vida ao atingir um monstro.'},
  {name:'Lança-minas',sfx:'mine',rate:.7,kick:.26,recover:1.64,max:18,initial:6,pack:4,color:'#ff993d',info:'Arma uma mina no chão. Atraia inimigos e afaste-se da explosão.'},
- {name:'Singularidade',sfx:'void',rate:1.5,kick:.45,recover:1.16,max:8,initial:3,pack:2,color:'#df8cff',info:'Cria um vórtice que puxa os inimigos e implode após dois segundos.'}
+ {name:'Gravitacional',sfx:'void',rate:1.5,kick:.45,recover:1.16,max:8,initial:3,pack:2,color:'#df8cff',info:'Cria um buraco negro que puxa os inimigos e implode após dois segundos.'},
+ {name:'Pistola pesada',sfx:'gun12',rate:.31,kick:.23,recover:5.2,max:90,initial:36,pack:16,color:'#ffd49b',info:'Segure e solte o sec. para perfurar uma fileira de inimigos.'},
+ {name:'Escopeta de quatro canos',sfx:'gun13',rate:.34,kick:.36,recover:3.6,max:48,initial:16,pack:8,color:'#ff8445',info:'Sec. dispara quatro cartuchos de uma vez e empurra você para trás.'},
+ {name:'Rifle de precisão',sfx:'gun14',rate:.97,kick:.39,recover:2.6,max:30,initial:10,pack:5,color:'#8de8ff',info:'Segure o sec. para ver criaturas através das paredes.'},
+ {name:'Fragmentadora',sfx:'gun15',rate:.73,kick:.31,recover:2.2,max:32,initial:12,pack:6,color:'#ffbe52',info:'Acerte paredes e chão para espalhar estilhaços pela sala.'},
+ {name:'Devoradora',sfx:'gun16',rate:.54,kick:.34,recover:3.3,max:36,initial:15,pack:7,color:'#ff929b',info:'Ao atirar, devora um cadáver próximo para curar e aumentar o dano.'},
+ {name:'Hemorragia',sfx:'gun17',rate:.36,kick:.19,recover:4.3,max:Infinity,initial:Infinity,pack:0,color:'#ff4358',info:'Cada tiro gasta 7 de vida e atravessa os inimigos na mira.'},
+ {name:'Necromante',sfx:'gun18',rate:1.28,kick:.25,recover:2.3,max:10,initial:4,pack:2,color:'#71efb5',info:'Ressuscita um cadáver próximo para combater ao seu lado por 16 s.'},
+ {name:'Pecado',sfx:'gun19',rate:.26,kick:.16,recover:5,max:80,initial:30,pack:14,color:'#ff648d',info:'Até dez abates seguidos aumentam o dano. Sofrer dano zera a sequência.'},
+ {name:'Parasita',sfx:'gun20',rate:.56,kick:.25,recover:3.6,max:30,initial:12,pack:5,color:'#b3ff4b',info:'Infecta um alvo. A doença se alastra entre inimigos próximos.'},
+ {name:'Apocalipse',sfx:'gun21',rate:2.1,kick:.45,recover:1.34,max:6,initial:2,pack:1,color:'#ff7135',info:'Invoca uma chuva de meteoros na área da mira.'},
+ {name:'Serradora',sfx:'gun22',rate:.62,kick:.31,recover:3.1,max:30,initial:12,pack:5,color:'#e7e9b2',info:'Dispara serras que atravessam a horda e ricocheteiam nas paredes.'},
+ {name:'Singularidade',sfx:'gun23',rate:1.68,kick:.42,recover:1.6,max:8,initial:3,pack:2,color:'#da78fa',info:'Comprime inimigos na mira e lança uma esfera de carne adiante.'},
+ {name:'Juízo Final',sfx:'gun24',rate:1.6,kick:.35,recover:1.7,max:10,initial:4,pack:2,color:'#fff591',info:'Marca à frente e executa com até 40% de vida, ou 10% para chefes.'},
+ {name:'Retrocesso',sfx:'gun25',rate:2.65,kick:.29,recover:1.3,max:6,initial:2,pack:1,color:'#74eaff',info:'Repete os tiros dos últimos cinco segundos a partir de suas posições originais.'}
 ];
-guns.forEach((g,i)=>g.key='1234567890ZX'[i]);
+guns.forEach((g,i)=>g.key='1234567890ZXVBNHUIOKLYT;,.'[i]);
 const roster={
  demon:{name:'Carniceiro',hp:96,speed:1.12,r:.29,height:1.12,color:'#ff4e35',info:'Persegue e salta para rasgar a vítima. Saia de lado ao ouvir o rugido.'},
  skull:{name:'Caveira alada',hp:53,speed:1.36,r:.22,height:.68,color:'#ffc265',info:'Voa em círculos e prevê seu movimento. Inverta a direção para evitar o disparo.'},
@@ -133,8 +147,10 @@ function walk(game,e,target,dx,dy,d,visible,dt){
  const step=e.speed*dt;
  game.move(e,vx*step,vy*step,e.r)
 }
+const floor=(game,o)=>game.floorAt?.(o.x,o.y)||0;
 function orb(game,e,a,speed,power,size=.22,magic=false){
- game.shots.push({owner:e,kind:magic?'orb':'ball',x:e.x,y:e.y,z:.56,size,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,power});
+ game.shots.push({owner:e,kind:magic?'orb':'ball',x:e.x,y:e.y,z:floor(game,e)+.56,size,
+   vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,vz:speed*e.slope,power});
 }
 function flank(game,e,p){
  const facing=p===game.player?p.a:Math.atan2(e.y-p.y,e.x-p.x);
@@ -164,7 +180,7 @@ function contact(game,e,reach,height){
  for(const victim of [game.player,...game.enemies]){
    if(victim===e||victim.hp<=0)continue;
    const player=victim===game.player;
-   if(player&&(victim.z>height||victim.dash>0))continue;
+   if(player&&(victim.z+floor(game,victim)-floor(game,e)>height||victim.dash>0))continue;
    const d=dist(e,victim);
    if(d>=reach+(player?0:victim.r-.21)||d>=best)continue;
    const ahead=(victim.x-e.x)*co+(victim.y-e.y)*si;
@@ -188,14 +204,17 @@ function dash(game,e,dt){
 }
 function laser(game,e,a){
  const dx=Math.cos(a),dy=Math.sin(a);
- const end=game.trace(e,a,16);
- game.link(e,end,'laser',.24);
+ const origin={x:e.x,y:e.y,z:floor(game,e)+.56};
+ const end=game.shotTrace?game.shotTrace(origin,dx*16,dy*16,e.slope*16):game.trace(e,a,16);
+ game.link(origin,end,'laser',.24);
  const range=dist(e,end)+.1;
  for(const p of [game.player,...game.enemies]){
    if(p===e||p.hp<=0)continue;
    const player=p===game.player;
-   if(player&&(p.slide>0||p.z>.6))continue;
    const x=p.x-e.x,y=p.y-e.y,depth=x*dx+y*dy;
+   const height=origin.z+depth*e.slope-floor(game,p);
+   if(player&&(p.slide>0||p.z>height+.04||p.z+1.1<height))continue;
+   if(!player&&game.inHeight&&!game.inHeight(p,origin.z+depth*e.slope,.18))continue;
    if(depth>0&&depth<=range&&Math.abs(x*dy-y*dx)<(player?.33:p.r+.1)&&game.clear(e,p)){
      strike(game,e,p,14)
    }
@@ -222,7 +241,8 @@ function venom(game,e,count){
  game.sfx('venom');
  for(let i=0;i<count;i++){
    const a=e.aim+(i-(count-1)/2)*.24;
-   game.shots.push({owner:e,kind:'venom',x:e.x,y:e.y,z:.56,size:.19,vx:Math.cos(a)*4.1,vy:Math.sin(a)*4.1,power:9})
+   game.shots.push({owner:e,kind:'venom',x:e.x,y:e.y,z:floor(game,e)+.56,size:.19,
+     vx:Math.cos(a)*4.1,vy:Math.sin(a)*4.1,vz:e.slope*4.1,power:9})
  }
 }
 function perform(game,e,p){
@@ -249,6 +269,7 @@ function perform(game,e,p){
        ally.hp=Math.min(ally.maxHp,ally.hp+38);game.ring(ally,'heal',.72);
      }else{
        e.aim=Math.atan2(p.y-e.y,p.x-e.x);
+       e.slope=(floor(game,p)-floor(game,e))/Math.max(.1,dist(e,p));
        if(dist(e,p)<8.5&&game.clear(e,p))venom(game,e,1);
      }
      e.patient=null;e.cd=2.92;break
@@ -332,6 +353,8 @@ function think(game,e,dt){
  }
  if(summon||(e.cd<=0&&visible&&d<range[e.kind])){
    e.aim=Math.atan2(dy,dx);
+   // A mira vertical, como a horizontal, fica fixa durante o aviso.
+   e.slope=(floor(game,p)-floor(game,e))/Math.max(.1,d);
    switch(e.kind){
      case 'eye':e.wind=1.03;break;
      case 'hound':game.sfx('howl');e.wind=.27;break;
