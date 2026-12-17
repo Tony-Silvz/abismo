@@ -1,0 +1,9 @@
+/tests/*.png
+/node_modules/
+
+# Edições anteriores e prévias locais. Imagens do guia ficam em docs/.
+/Abismo-*.html
+/Previa*.png
+/Controles.png
+/Arsenal.png
+/Mapa.png

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#13090d">
+<meta name="color-scheme" content="dark">
+<title>Abismo • Hordas</title>
+<link rel="icon" href="data:,">
+<style>/*inline*/</style>
+</head>
+<body>
+<main id="app" aria-label="Abismo">
+<canvas id="world" tabindex="-1" aria-label="Cenário tridimensional de Abismo"></canvas>
+<div id="home">
+ <h1 id="logo" aria-label="Abismo"></h1>
+ <div class="modeName"><i></i>Hordas<i></i></div>
+ <div id="record" hidden></div>
+ <div class="menu">
+  <button class="big" id="play"><svg viewBox="0 0 14 16" aria-hidden="true"><path d="M1 1h3v2h3v2h3v2h3v2h-3v2H7v2H4v2H1Z"/></svg>Jogar</button>
+  <button class="secondary" id="help"><svg viewBox="0 0 20 16" aria-hidden="true"><path d="M0 1h8v1h4V1h8v13h-8v1H8v-1H0zM2 3v9h6v1h1V4H8V3zm10 0v1h-1v9h1v-1h6V3z" fill-rule="evenodd"/></svg>Guia do jogo</button>
+  <button class="secondary" id="settings"><svg viewBox="0 0 22 16" aria-hidden="true"><path fill-rule="evenodd" d="M0 1h22v14H0zM2 3v10h18V3zM4 5h2v2H4zm4 0h2v2H8zm4 0h2v2h-2zm4 0h2v2h-2zM4 9h2v2H4zm4 0h6v2H8zm8 0h2v2h-2z"/></svg>Configurações</button>
+ </div>
+</div>
+<div id="hud" hidden>
+ <div class="level"><span id="stage"></span><span id="tally"></span></div>
+ <div id="points"></div>
+ <div id="chain" hidden><span id="combo"></span><div class="meter"><i id="ttl"></i></div></div>
+ <div id="mobility">
+   <div><span id="dashKey"></span> • Dash<div class="meter"><i id="boost"></i></div></div>
+   <div><span id="slideKey"></span> • Deslize<div class="meter"><i id="glide"></i></div></div>
+   <div><span id="mapKey"></span> • Mapa</div>
+ </div>
+ <div id="execute" hidden><b id="executeKey"></b> Executar</div>
+ <div id="foe" hidden>
+  <span id="foeTitle"></span><div class="bar"><div id="foeHealth"></div></div>
+  <span id="intent"></span>
+ </div>
+ <div id="notice" role="status"></div>
+ <div id="banner" hidden><span id="headline"></span><small id="hint"></small></div>
+ <div id="slots" aria-hidden="true"></div>
+ <div id="stats">
+  <div class="stat life"><svg viewBox="0 0 13 13" aria-hidden="true"><path d="M4 0h5v4h4v5H9v4H4V9H0V4h4Z"/></svg><strong id="hp">100</strong></div>
+  <div class="stat shield"><svg viewBox="0 0 13 14" aria-hidden="true"><path d="M0 2h3V1h2V0h3v1h2v1h3v6h-1v2h-2v2H8v2H5v-2H3v-2H1V8H0z"/></svg><strong id="armor">0</strong></div>
+ </div>
+ <div id="loadout" class="stat"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M1 3h1V1h2v2h1v8H1zM8 3h1V1h2v2h1v8H8zM1 12h4v2H1zm7 0h4v2H8z"/></svg><strong id="ammo"></strong><span id="gun"></span></div>
+
+</div>
+<div id="shade" hidden>
+ <section class="panel" aria-labelledby="heading" role="dialog" aria-modal="true">
+  <h2 id="heading"></h2>
+  <div id="details"></div>
+  <div class="actions" id="actions"></div>
+ </section>
+</div>
+<nav aria-label="Opções">
+ <button id="pause" aria-label="Pausar" title="Pausar (P)" hidden><svg viewBox="0 0 16 16"><path d="M2 1h4v14H2zm8 0h4v14h-4z"/></svg></button>
+ <button id="sound" aria-label="Desativar som" title="Desativar som (M)">
+  <svg viewBox="0 0 18 16"><path d="M0 5h3V4h2V2h2V1h2v14H7v-1H5v-2H3v-1H0z"/><path id="on" d="M11 5h2v6h-2zm2-3h2v2h-2zm2 2h2v8h-2zm-2 8h2v2h-2z"/><path id="off" d="M11 5h2v2h2V5h2v2h-2v2h2v2h-2V9h-2v2h-2V9h2V7h-2z"/></svg>
+ </button>
+</nav>
+</main>
+<script>/*scripts*/</script>
+</body>
+</html>
